@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VPS Operations Center</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap");
+
+    :root {
+      --bg: #070b14;
+      --card: rgba(255,255,255,0.03);
+      --border: rgba(255,255,255,0.07);
+      --blue: #00d4ff;
+      --green: #00ff88;
+      --amber: #ffaa00;
+      --red: #ff3355;
+      --muted: rgba(255,255,255,0.45);
+      --text: rgba(255,255,255,0.88);
+      --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --display: "Syne", Inter, system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 1px 1px, rgba(0,212,255,0.04) 1px, transparent 0) 0 0 / 26px 26px,
+        radial-gradient(circle at 18% 8%, rgba(0,212,255,0.10), transparent 30%),
+        radial-gradient(circle at 82% 72%, rgba(0,255,136,0.06), transparent 28%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, sans-serif;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+    }
+
+    .app {
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 64px 1fr;
+    }
+
+    .header {
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 64px;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) auto minmax(260px, 1fr);
+      align-items: center;
+      gap: 16px;
+      padding: 0 24px;
+      background: rgba(7,11,20,0.95);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(0,212,255,0.15);
+      animation: slideDown 0.4s ease-out both;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .radar-icon {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(0,212,255,0.28);
+      background: rgba(0,212,255,0.06);
+      box-shadow: 0 0 24px rgba(0,212,255,0.08), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .brand-title {
+      font-family: var(--display);
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .brand-host {
+      margin-top: 5px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+
+    .clock {
+      text-align: center;
+      min-width: 176px;
+    }
+
+    .clock-time {
+      color: var(--blue);
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: 0;
+      line-height: 1;
+    }
+
+    .clock-date {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .health {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 12px;
+      text-align: right;
+    }
+
+    .health-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 118px;
+      justify-content: center;
+      padding: 8px 12px;
+      border: 1px solid currentColor;
+      color: var(--green);
+      background: color-mix(in srgb, currentColor 9%, transparent);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .health-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 14px currentColor;
+      animation: pulse 2s infinite;
+    }
+
+    .last-scan {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .main {
+      grid-row: 2;
+      min-height: 0;
+      padding: 80px 16px 16px;
+      display: grid;
+      grid-template-rows: minmax(210px, 1.05fr) minmax(96px, 0.42fr) 48px minmax(230px, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      box-shadow: inset 0 1px 0 rgba(0,212,255,0.1);
+      animation: fadeUp 0.3s ease-out both;
+    }
+
+    .card.flash {
+      animation: refreshFlash 0.6s ease-out;
+    }
+
+    .card.warning {
+      border-left: 3px solid var(--amber);
+    }
+
+    .card.critical {
+      border-left: 3px solid var(--red);
+      box-shadow: inset 0 1px 0 rgba(0,212,255,0.1), 0 0 26px rgba(255,51,85,0.10);
+    }
+
+    .metric-card {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: 18px;
+    }
+
+    .card:nth-child(1) { animation-delay: 0.05s; }
+    .card:nth-child(2) { animation-delay: 0.20s; }
+    .card:nth-child(3) { animation-delay: 0.35s; }
+    .card:nth-child(4) { animation-delay: 0.50s; }
+    .card:nth-child(6) { animation-delay: 0.65s; }
+
+    .metric-label,
+    .section-label {
+      color: rgba(255,255,255,0.58);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .ring-wrap {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 0;
+    }
+
+    .ring {
+      width: min(100%, 188px);
+      max-height: 100%;
+      overflow: visible;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255,255,255,0.06);
+      stroke-width: 6;
+    }
+
+    .ring-fg {
+      fill: none;
+      stroke: var(--blue);
+      stroke-width: 6;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1.2s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
+      filter: drop-shadow(0 0 10px currentColor);
+    }
+
+    .ring-center {
+      position: absolute;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .metric-value {
+      font-family: var(--mono);
+      font-size: 36px;
+      line-height: 1;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    .metric-unit {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .metric-bottom {
+      display: grid;
+      gap: 7px;
+      color: rgba(255,255,255,0.72);
+      font-size: 12px;
+      padding-right: 92px;
+    }
+
+    .metric-detail,
+    .metric-free {
+      font-family: var(--mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .trend {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      padding: 5px 8px;
+      border: 1px solid currentColor;
+      color: var(--blue);
+      background: color-mix(in srgb, currentColor 8%, transparent);
+      font-family: var(--mono);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .ports-card {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 14px;
+      padding: 16px 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .count-badge {
+      min-width: 32px;
+      padding: 4px 8px;
+      border: 1px solid rgba(0,212,255,0.28);
+      color: var(--blue);
+      background: rgba(0,212,255,0.06);
+      font-family: var(--mono);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .ports-list {
+      display: flex;
+      align-content: flex-start;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0,212,255,0.35) transparent;
+    }
+
+    .port-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid currentColor;
+      color: var(--green);
+      background: color-mix(in srgb, currentColor 8%, transparent);
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .port-badge.warn {
+      color: var(--amber);
+    }
+
+    .port-number {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .proto {
+      color: rgba(255,255,255,0.52);
+      font-family: var(--mono);
+      text-transform: uppercase;
+    }
+
+    .controls {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .action-button {
+      height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 0 15px;
+      border: 1px solid rgba(0,212,255,0.45);
+      background: rgba(0,212,255,0.02);
+      color: var(--blue);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .action-button:hover {
+      background: rgba(0,212,255,0.1);
+    }
+
+    .action-button.success {
+      color: var(--green);
+      border-color: var(--green);
+      background: rgba(0,255,136,0.10);
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      display: none;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .loading .spinner {
+      display: block;
+    }
+
+    .controls-spacer {
+      flex: 1;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: rgba(255,255,255,0.74);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .switch-row input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .switch {
+      width: 48px;
+      height: 24px;
+      position: relative;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.05);
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 4px;
+      width: 16px;
+      height: 16px;
+      background: rgba(255,255,255,0.7);
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .switch-row input:checked + .switch {
+      border-color: rgba(0,212,255,0.5);
+      background: rgba(0,212,255,0.13);
+    }
+
+    .switch-row input:checked + .switch::after {
+      transform: translateX(22px);
+      background: var(--blue);
+      box-shadow: 0 0 14px rgba(0,212,255,0.65);
+    }
+
+    .countdown {
+      color: var(--blue);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .ai-panel {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 14px;
+      padding: 18px;
+      border-color: rgba(0,212,255,0.25);
+      box-shadow: 0 0 30px rgba(0,212,255,0.05), inset 0 1px 0 rgba(0,212,255,0.14);
+    }
+
+    .ai-panel.glow {
+      animation: panelGlow 1s ease-out;
+    }
+
+    .ai-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .ai-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--blue);
+      animation: sparkle 1.9s ease-in-out infinite;
+    }
+
+    .updated {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .ai-grid {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ai-col {
+      min-width: 0;
+      min-height: 0;
+      padding: 4px 20px 0;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      align-content: start;
+      gap: 10px;
+    }
+
+    .ai-col:first-child {
+      padding-left: 0;
+    }
+
+    .ai-col + .ai-col {
+      border-left: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .ai-heading {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.02em;
+    }
+
+    .ai-heading svg {
+      width: 18px;
+      height: 18px;
+      color: var(--blue);
+      flex: 0 0 auto;
+    }
+
+    .ai-text,
+    .issues-list {
+      margin: 0;
+      color: rgba(255,255,255,0.72);
+      font-size: 13px;
+      line-height: 1.6;
+      overflow: auto;
+    }
+
+    .issues-list {
+      padding-left: 18px;
+    }
+
+    .issues-list li {
+      margin: 0 0 7px;
+    }
+
+    .run-action {
+      width: fit-content;
+      margin-top: 8px;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(12px);
+    }
+
+    .modal.open {
+      display: grid;
+    }
+
+    .modal-card {
+      width: min(800px, 100%);
+      max-height: 90vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      background: rgba(7,11,20,0.94);
+      border: 1px solid rgba(0,212,255,0.24);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 50px rgba(0,212,255,0.10);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .modal-title {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: 18px;
+    }
+
+    .close-button {
+      width: 36px;
+      height: 36px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.8);
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    .log-list {
+      min-height: 0;
+      max-height: calc(90vh - 74px);
+      overflow: auto;
+      padding: 14px 20px 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .log-entry {
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.70);
+    }
+
+    .log-time {
+      display: inline-block;
+      min-width: 155px;
+      margin-right: 10px;
+      color: var(--blue);
+    }
+
+    .log-entry.error { color: var(--red); }
+    .log-entry.warning { color: var(--amber); }
+
+    @keyframes slideDown {
+      from { transform: translateY(-100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes fadeUp {
+      from { transform: translateY(18px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.4); opacity: 1; }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes refreshFlash {
+      0% { background: rgba(0,212,255,0.05); }
+      100% { background: var(--card); }
+    }
+
+    @keyframes panelGlow {
+      0% { box-shadow: 0 0 30px rgba(0,212,255,0.05), inset 0 1px 0 rgba(0,212,255,0.14); }
+      35% { box-shadow: 0 0 50px rgba(0,212,255,0.20), inset 0 1px 0 rgba(0,212,255,0.24); }
+      100% { box-shadow: 0 0 30px rgba(0,212,255,0.05), inset 0 1px 0 rgba(0,212,255,0.14); }
+    }
+
+    @keyframes sparkle {
+      0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.7; }
+      50% { transform: scale(1.15) rotate(8deg); opacity: 1; }
+    }
+
+    @media (max-width: 920px) {
+      body { overflow: auto; }
+      .app { height: auto; min-height: 100vh; }
+      .header {
+        position: sticky;
+        grid-template-columns: 1fr auto;
+        height: auto;
+        min-height: 64px;
+        padding: 10px 14px;
+      }
+      .clock { display: none; }
+      .health { gap: 8px; }
+      .main {
+        padding: 16px;
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(3, 230px) auto auto auto;
+        overflow: visible;
+      }
+      .ports-card,
+      .controls,
+      .ai-panel {
+        grid-column: 1;
+      }
+      .ai-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .ai-col,
+      .ai-col:first-child {
+        padding: 0;
+      }
+      .ai-col + .ai-col {
+        border-left: 0;
+        border-top: 1px solid rgba(255,255,255,0.07);
+        padding-top: 16px;
+      }
+      .controls {
+        flex-wrap: wrap;
+        min-height: 96px;
+      }
+      .switch-row {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="radar-icon" aria-hidden="true">
+          <svg width="25" height="25" viewBox="0 0 25 25" fill="none">
+            <circle cx="12.5" cy="12.5" r="9" stroke="#00d4ff" stroke-opacity="0.5"/>
+            <circle cx="12.5" cy="12.5" r="3" stroke="#00d4ff"/>
+            <path d="M12.5 12.5L20 6" stroke="#00d4ff" stroke-linecap="round"/>
+            <path d="M4 17h4l2-8 3 11 2-6h6" stroke="#00d4ff" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">VPS Operations Center</div>
+          <div class="brand-host" id="hostname">host: acquiring telemetry</div>
+        </div>
+      </div>
+
+      <div class="clock">
+        <div class="clock-time" id="clockTime">00:00:00</div>
+        <div class="clock-date" id="clockDate">--</div>
+      </div>
+
+      <div class="health">
+        <div>
+          <div class="health-badge" id="healthBadge"><span class="health-dot"></span><span>HEALTHY</span></div>
+          <div class="last-scan" id="lastScan">Last scan: never</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="card metric-card" id="cpuCard">
+        <div class="metric-label">CPU Usage</div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 140 140" aria-hidden="true">
+            <circle class="ring-bg" cx="70" cy="70" r="54"></circle>
+            <circle class="ring-fg" id="cpuRing" cx="70" cy="70" r="54"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="metric-value" id="cpuValue">0%</div>
+            <div class="metric-unit">processor</div>
+          </div>
+        </div>
+        <div class="metric-bottom">
+          <div class="metric-detail" id="cpuDetail">0.0 load across 0 cores</div>
+          <div class="metric-free" id="cpuFree">100.0% available</div>
+        </div>
+        <div class="trend" id="cpuTrend">-> STABLE</div>
+      </section>
+
+      <section class="card metric-card" id="ramCard">
+        <div class="metric-label">Memory Usage</div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 140 140" aria-hidden="true">
+            <circle class="ring-bg" cx="70" cy="70" r="54"></circle>
+            <circle class="ring-fg" id="ramRing" cx="70" cy="70" r="54"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="metric-value" id="ramValue">0%</div>
+            <div class="metric-unit">memory</div>
+          </div>
+        </div>
+        <div class="metric-bottom">
+          <div class="metric-detail" id="ramDetail">0.0 GB used of 0.0 GB</div>
+          <div class="metric-free" id="ramFree">0.0 GB free</div>
+        </div>
+        <div class="trend" id="ramTrend">-> STABLE</div>
+      </section>
+
+      <section class="card metric-card" id="diskCard">
+        <div class="metric-label">Disk Usage</div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 140 140" aria-hidden="true">
+            <circle class="ring-bg" cx="70" cy="70" r="54"></circle>
+            <circle class="ring-fg" id="diskRing" cx="70" cy="70" r="54"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="metric-value" id="diskValue">0%</div>
+            <div class="metric-unit">storage</div>
+          </div>
+        </div>
+        <div class="metric-bottom">
+          <div class="metric-detail" id="diskDetail">0.0 GB used of 0.0 GB</div>
+          <div class="metric-free" id="diskFree">0.0 GB free</div>
+        </div>
+        <div class="trend" id="diskTrend">-> STABLE</div>
+      </section>
+
+      <section class="card ports-card">
+        <div class="card-header">
+          <div class="section-label">Open Ports</div>
+          <div class="count-badge" id="portCount">0</div>
+        </div>
+        <div class="ports-list" id="portsList"></div>
+      </section>
+
+      <section class="controls" aria-label="Dashboard controls">
+        <button class="action-button" id="scanButton">
+          <svg class="spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"/>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          RUN HEALTH SCAN
+        </button>
+        <button class="action-button" id="logsButton">VIEW LOGS</button>
+        <div class="controls-spacer"></div>
+        <label class="switch-row">
+          <input type="checkbox" id="autoRefresh" checked>
+          <span class="switch" aria-hidden="true"></span>
+          <span>Auto-refresh</span>
+        </label>
+        <div class="countdown">Next scan in: <span id="countdown">01:00</span></div>
+      </section>
+
+      <section class="card ai-panel" id="aiPanel">
+        <div class="card-header">
+          <div class="ai-title">
+            <svg class="ai-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3l1.4 4.2L18 9l-4.6 1.8L12 15l-1.4-4.2L6 9l4.6-1.8L12 3z" stroke="currentColor" stroke-linejoin="round"/>
+              <path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14z" stroke="currentColor" stroke-linejoin="round"/>
+            </svg>
+            <div class="section-label">AI Intelligence</div>
+          </div>
+          <div class="updated" id="aiUpdated">last updated: pending</div>
+        </div>
+        <div class="ai-grid">
+          <div class="ai-col">
+            <div class="ai-heading">
+              <svg id="statusIcon" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              SYSTEM STATUS
+            </div>
+            <p class="ai-text" id="aiSummary">Awaiting system intelligence.</p>
+          </div>
+          <div class="ai-col">
+            <div class="ai-heading">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l10 18H2L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              DETECTED ISSUES
+            </div>
+            <ul class="issues-list" id="issuesList"><li>No detected issues.</li></ul>
+          </div>
+          <div class="ai-col">
+            <div class="ai-heading">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              RECOMMENDED ACTION
+            </div>
+            <p class="ai-text" id="recommendation">Continue monitoring the system.</p>
+            <button class="action-button run-action" id="runActionButton">Run This Action</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal" id="logsModal" role="dialog" aria-modal="true" aria-labelledby="logsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="logsTitle">SYSTEM LOGS</div>
+        <button class="close-button" id="closeModal" aria-label="Close logs">X</button>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      lastScanAt: null,
+      countdown: 60,
+      previous: { cpu: null, ram: null, disk: null },
+      refreshTimer: null
+    };
+
+    const circumference = 2 * Math.PI * 54;
+    const safePorts = new Set([22, 80, 443]);
+    const $ = (id) => document.getElementById(id);
+
+    document.querySelectorAll(".ring-fg").forEach((ring) => {
+      ring.style.strokeDasharray = `${circumference}`;
+      ring.style.strokeDashoffset = `${circumference}`;
+    });
+
+    function number(value, fallback = 0) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function fmtGb(value) {
+      return `${number(value).toFixed(1)} GB`;
+    }
+
+    function metricColor(pct) {
+      if (pct > 90) return getCss("--red");
+      if (pct >= 70) return getCss("--amber");
+      return getCss("--blue");
+    }
+
+    function getCss(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function normalizeHealth(raw) {
+      const cpuPct = number(raw?.cpu_percent ?? raw?.cpu?.pct ?? raw?.cpu_pct);
+      const ram = raw?.ram ?? {};
+      const disk = raw?.disk ?? {};
+      const portsRaw = raw?.open_ports ?? raw?.ports ?? [];
+      const ports = portsRaw.map((entry) => {
+        if (typeof entry === "number" || typeof entry === "string") {
+          return { port: String(entry), proto: "tcp" };
+        }
+        const local = String(entry?.local ?? entry?.port ?? "");
+        const match = local.match(/:(\d+)$/) || local.match(/^(\d+)$/);
+        return {
+          port: match ? match[1] : local || "unknown",
+          proto: String(entry?.proto ?? "tcp").replace("LISTEN", "tcp").toLowerCase()
+        };
+      }).filter((p) => p.port && p.port !== "unknown");
+
+      return {
+        hostname: raw?.hostname || "unknown-host",
+        cpu: {
+          pct: cpuPct,
+          load: number(raw?.cpu?.load_1m),
+          cores: number(raw?.cpu?.cores)
+        },
+        ram: {
+          pct: number(ram?.percent ?? ram?.pct ?? raw?.ram_pct),
+          used: number(ram?.used_gb ?? raw?.ram_used_gb),
+          total: number(ram?.total_gb ?? raw?.ram_total_gb),
+          free: number(ram?.free_gb ?? ram?.available_gb)
+        },
+        disk: {
+          pct: number(disk?.percent ?? disk?.pct ?? raw?.disk_pct),
+          used: number(disk?.used_gb ?? raw?.disk_used_gb),
+          total: number(disk?.total_gb ?? raw?.disk_total_gb),
+          free: number(disk?.free_gb)
+        },
+        ports
+      };
+    }
+
+    function normalizeSummary(raw) {
+      return {
+        summary: raw?.summary || raw?.what_is_happening || "System intelligence is unavailable. Live metrics are still displayed from the health endpoint.",
+        issues: Array.isArray(raw?.issues) ? raw.issues : Array.isArray(raw?.problems) ? raw.problems : [],
+        recommendation: raw?.recommendation || raw?.recommended_action || "Continue monitoring the system and rerun a scan if the dashboard reports warnings."
+      };
+    }
+
+    async function fetchJson(url, options = {}) {
+      const response = await fetch(url, options);
+      if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+      return response.json();
+    }
+
+    async function loadAll() {
+      try {
+        const [healthResult, summaryResult] = await Promise.allSettled([
+          fetchJson("/api/health"),
+          fetchJson("/api/summary")
+        ]);
+        const health = normalizeHealth(healthResult.status === "fulfilled" ? healthResult.value : {});
+        const summary = normalizeSummary(summaryResult.status === "fulfilled" ? summaryResult.value : {});
+        renderHealth(health);
+        renderSummary(summary);
+        setConnection(true);
+      } catch (error) {
+        setConnection(false);
+      }
+    }
+
+    function setConnection(ok) {
+      if (ok) return;
+      const badge = $("healthBadge");
+      badge.style.color = getCss("--red");
+      badge.querySelector("span:last-child").textContent = "CONNECTION ERROR";
+    }
+
+    function renderHealth(data) {
+      $("hostname").textContent = `host: ${data.hostname}`;
+      updateMetric("cpu", data.cpu.pct, `${data.cpu.load.toFixed(2)} load across ${data.cpu.cores} cores`, `${(100 - data.cpu.pct).toFixed(1)}% available`);
+      updateMetric("ram", data.ram.pct, `${fmtGb(data.ram.used)} used of ${fmtGb(data.ram.total)}`, `${fmtGb(data.ram.free || Math.max(data.ram.total - data.ram.used, 0))} free`);
+      updateMetric("disk", data.disk.pct, `${fmtGb(data.disk.used)} used of ${fmtGb(data.disk.total)}`, `${fmtGb(data.disk.free || Math.max(data.disk.total - data.disk.used, 0))} free`);
+      renderPorts(data.ports);
+      updateOverall([data.cpu.pct, data.ram.pct, data.disk.pct]);
+      state.lastScanAt = Date.now();
+      state.countdown = 60;
+      flashCards();
+    }
+
+    function updateMetric(key, pct, detail, freeText) {
+      const clamped = Math.max(0, Math.min(100, number(pct)));
+      const ring = $(`${key}Ring`);
+      const card = $(`${key}Card`);
+      const previous = state.previous[key];
+      const delta = previous === null ? 0 : clamped - previous;
+      const trend = delta > 1 ? ["↑ RISING", getCss("--amber")] : delta < -1 ? ["↓ FALLING", getCss("--green")] : ["-> STABLE", getCss("--blue")];
+
+      ring.style.stroke = metricColor(clamped);
+      requestAnimationFrame(() => {
+        ring.style.strokeDashoffset = `${circumference - (clamped / 100) * circumference}`;
+      });
+
+      $(`${key}Value`).textContent = `${Math.round(clamped)}%`;
+      $(`${key}Detail`).textContent = detail;
+      $(`${key}Free`).textContent = freeText;
+      $(`${key}Trend`).textContent = trend[0];
+      $(`${key}Trend`).style.color = trend[1];
+
+      card.classList.toggle("critical", clamped > 90);
+      card.classList.toggle("warning", clamped >= 70 && clamped <= 90);
+      state.previous[key] = clamped;
+    }
+
+    function renderPorts(ports) {
+      const list = $("portsList");
+      $("portCount").textContent = ports.length;
+      list.innerHTML = "";
+      if (!ports.length) {
+        const empty = document.createElement("div");
+        empty.className = "port-badge";
+        empty.textContent = "No open ports reported";
+        list.appendChild(empty);
+        return;
+      }
+      ports.forEach((p) => {
+        const portNumber = Number(String(p.port).replace(/\D/g, ""));
+        const badge = document.createElement("div");
+        badge.className = `port-badge ${safePorts.has(portNumber) ? "" : "warn"}`;
+        badge.innerHTML = `<span class="port-number">${escapeHtml(p.port)}</span><span class="proto">${escapeHtml(p.proto)}</span>`;
+        list.appendChild(badge);
+      });
+    }
+
+    function updateOverall(values) {
+      const badge = $("healthBadge");
+      const label = badge.querySelector("span:last-child");
+      const max = Math.max(...values.map(number));
+      let text = "HEALTHY";
+      let color = getCss("--green");
+      if (max > 90) {
+        text = "CRITICAL";
+        color = getCss("--red");
+      } else if (max > 70) {
+        text = "WARNING";
+        color = getCss("--amber");
+      }
+      badge.style.color = color;
+      label.textContent = text;
+    }
+
+    function renderSummary(data) {
+      $("aiUpdated").textContent = `last updated: ${new Date().toLocaleTimeString()}`;
+      typeText($("aiSummary"), data.summary);
+      const issues = data.issues.length ? data.issues : ["No detected issues."];
+      $("issuesList").innerHTML = "";
+      issues.forEach((issue, index) => {
+        const li = document.createElement("li");
+        $("issuesList").appendChild(li);
+        typeText(li, issue, index * 140);
+      });
+      typeText($("recommendation"), data.recommendation, 180);
+      $("aiPanel").classList.remove("glow");
+      void $("aiPanel").offsetWidth;
+      $("aiPanel").classList.add("glow");
+      $("statusIcon").style.color = data.issues.length ? getCss("--amber") : getCss("--green");
+    }
+
+    function typeText(element, text, delay = 0) {
+      window.setTimeout(() => {
+        element.textContent = "";
+        const chars = String(text || "");
+        let i = 0;
+        const timer = window.setInterval(() => {
+          element.textContent += chars.charAt(i);
+          i += 1;
+          if (i >= chars.length) window.clearInterval(timer);
+        }, 18);
+      }, delay);
+    }
+
+    function flashCards() {
+      document.querySelectorAll(".card").forEach((card) => {
+        card.classList.remove("flash");
+        void card.offsetWidth;
+        card.classList.add("flash");
+      });
+    }
+
+    function updateClock() {
+      const now = new Date();
+      $("clockTime").textContent = now.toLocaleTimeString([], { hour12: false });
+      $("clockDate").textContent = now.toLocaleDateString([], { weekday: "short", month: "short", day: "2-digit", year: "numeric" });
+      if (state.lastScanAt) {
+        const seconds = Math.max(0, Math.floor((Date.now() - state.lastScanAt) / 1000));
+        $("lastScan").textContent = `Last scan: ${seconds} seconds ago`;
+      }
+    }
+
+    function updateCountdown() {
+      if ($("autoRefresh").checked) {
+        state.countdown -= 1;
+        if (state.countdown <= 0) {
+          state.countdown = 60;
+          loadAll();
+        }
+      }
+      const value = Math.max(0, state.countdown);
+      $("countdown").textContent = `00:${String(value).padStart(2, "0")}`;
+    }
+
+    async function runScan() {
+      const button = $("scanButton");
+      button.classList.add("loading");
+      button.disabled = true;
+      try {
+        await fetchJson("/api/trigger", { method: "POST" });
+        await loadAll();
+        button.classList.add("success");
+        window.setTimeout(() => button.classList.remove("success"), 1200);
+      } catch (error) {
+        setConnection(false);
+      } finally {
+        button.classList.remove("loading");
+        button.disabled = false;
+      }
+    }
+
+    async function openLogs() {
+      $("logsModal").classList.add("open");
+      const list = $("logList");
+      list.innerHTML = `<div class="log-entry">Loading logs...</div>`;
+      try {
+        const raw = await fetchJson("/api/logs");
+        const entries = normalizeLogs(raw);
+        list.innerHTML = "";
+        if (!entries.length) {
+          list.innerHTML = `<div class="log-entry">No logs available.</div>`;
+          return;
+        }
+        entries.forEach((line) => list.appendChild(renderLogLine(line)));
+      } catch (error) {
+        list.innerHTML = `<div class="log-entry error">ERROR Unable to load logs from /api/logs</div>`;
+      }
+    }
+
+    function normalizeLogs(raw) {
+      if (Array.isArray(raw?.logs)) return raw.logs;
+      if (Array.isArray(raw?.entries)) {
+        return raw.entries.map((entry) => {
+          const text = entry.what_is_happening || entry.summary || JSON.stringify(entry);
+          return `${entry.timestamp || entry.scanned_at || ""} - ${text}`;
+        });
+      }
+      return [];
+    }
+
+    function renderLogLine(line) {
+      const div = document.createElement("div");
+      const text = String(line);
+      div.className = "log-entry";
+      if (/ERROR/i.test(text)) div.classList.add("error");
+      else if (/WARNING/i.test(text)) div.classList.add("warning");
+      const match = text.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s*-?\s*(.*)$/);
+      if (match) {
+        div.innerHTML = `<span class="log-time">${escapeHtml(match[1])}</span>${escapeHtml(match[2])}`;
+      } else {
+        div.textContent = text;
+      }
+      return div;
+    }
+
+    function closeLogs() {
+      $("logsModal").classList.remove("open");
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[c]);
+    }
+
+    $("scanButton").addEventListener("click", runScan);
+    $("logsButton").addEventListener("click", openLogs);
+    $("closeModal").addEventListener("click", closeLogs);
+    $("logsModal").addEventListener("click", (event) => {
+      if (event.target === $("logsModal")) closeLogs();
+    });
+    $("autoRefresh").addEventListener("change", () => {
+      state.countdown = 60;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeLogs();
+    });
+
+    updateClock();
+    loadAll();
+    window.setInterval(updateClock, 1000);
+    window.setInterval(updateCountdown, 1000);
+  </script>
+</body>
+</html>
